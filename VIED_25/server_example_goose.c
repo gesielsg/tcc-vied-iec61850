@@ -114,10 +114,10 @@ struct timeval start_51V_A, start_51V_B, start_51V_C, start_51V_N;
 struct timeval stop_51V_A, stop_51V_B, stop_51V_C, stop_51V_N;
 struct timeval start_67A, start_67B, start_67C, start_67N;
 struct timeval stop_67A, stop_67B, stop_67C, stop_67N;
-struct timeval start_50_62BF;
-struct timeval stop_50_62BF;
+struct timeval start_50BF;
+struct timeval stop_50BF;
 static float ang1, ang2, ang3, ang4, ang5, ang6, ang7, ang8;
-static float time_51A, time_51B, time_51C, time_51N, time_50_62BF;
+static float time_51A, time_51B, time_51C, time_51N, time_50BF;
 static float time_51V_A, time_51V_B, time_51V_C, time_51V_N;
 static float time_67A, time_67B, time_67C, time_67N;
 static float ime_diff = 0, ime_diff1 = 0, ime_diff2 = 0;
@@ -148,6 +148,28 @@ static Elemento e59 = {"59: SOBRETENSÃO", "FUNCAO 59 (SOBRETENSAO) ATUOU", IEDM
 static Elemento *elementos[] = {&e81U, &e81O, &e27, &e59};
 
 typedef struct {
+    DataAttribute *ind;
+    const char *tela;
+} Indicacao;
+
+static Indicacao originais[] = {
+    {IEDMODEL_ANN_SVGGIO3_Ind04_stVal, "FUNCAO 50 (SOBRECORRENTE INSTANTANEA FASE A) ATUOU"},
+    {IEDMODEL_ANN_SVGGIO3_Ind05_stVal, "FUNCAO 50 (SOBRECORRENTE INSTANTANEA FASE B) ATUOU"},
+    {IEDMODEL_ANN_SVGGIO3_Ind06_stVal, "FUNCAO 50 (SOBRECORRENTE INSTANTANEA FASE C) ATUOU"},
+    {IEDMODEL_ANN_SVGGIO3_Ind14_stVal, "FUNCAO 50N (SOBRECORRENTE INSTANTANEA DE NEUTRO) ATUOU"},
+    {IEDMODEL_ANN_SVGGIO3_Ind20_stVal, "FUNCAO 51 (SOBRECORRENTE TEMPORIZADA FASE A) ATUOU"},
+    {IEDMODEL_ANN_SVGGIO3_Ind21_stVal, "FUNCAO 51 (SOBRECORRENTE TEMPORIZADA FASE B) ATUOU"},
+    {IEDMODEL_ANN_SVGGIO3_Ind22_stVal, "FUNCAO 51 (SOBRECORRENTE TEMPORIZADA FASE C) ATUOU"},
+    {IEDMODEL_ANN_SVGGIO3_Ind01_stVal, "FUNCAO 51V (SOBRECORRENTE COM RESTRICAO DE TENSAO FASE A) ATUOU"},
+    {IEDMODEL_ANN_SVGGIO3_Ind02_stVal, "FUNCAO 51V (SOBRECORRENTE COM RESTRICAO DE TENSAO FASE B) ATUOU"},
+    {IEDMODEL_ANN_SVGGIO3_Ind03_stVal, "FUNCAO 51V (SOBRECORRENTE COM RESTRICAO DE TENSAO FASE C) ATUOU"},
+    {IEDMODEL_ANN_SVGGIO3_Ind13_stVal, "FUNCAO 51N (SOBRECORRENTE TEMPORIZADA DE NEUTRO) ATUOU"},
+    {IEDMODEL_ANN_SVGGIO3_Ind07_stVal, "FUNCAO 67 (DIRECIONAL DE SOBRECORRENTE FASE A) ATUOU"},
+    {IEDMODEL_ANN_SVGGIO3_Ind08_stVal, "FUNCAO 67 (DIRECIONAL DE SOBRECORRENTE FASE B) ATUOU"},
+    {IEDMODEL_ANN_SVGGIO3_Ind09_stVal, "FUNCAO 67 (DIRECIONAL DE SOBRECORRENTE FASE C) ATUOU"},
+    {IEDMODEL_ANN_SVGGIO3_Ind12_stVal, "FUNCAO 67N (DIRECIONAL DE SOBRECORRENTE DE NEUTRO) ATUOU"}};
+
+typedef struct {
     double v_anterior, cruzamento_anterior;
     long long t_anterior, hora_cruzamento;
     long amostras, ultimo_cruzamento;
@@ -157,17 +179,19 @@ typedef struct {
 
 static Medidor linha = {0, -1}, barra = {0, -1};
 
-Thread thread_81, thread_27, thread_59, thread_25, thread_reset;
+Thread thread_81, thread_27, thread_59, thread_25, thread_reset, thread_86;
 static float pick_up_81U, tempo_81U, pick_up_81O, tempo_81O;
 static float pick_up_27, tempo_27, pick_up_59, tempo_59;
 static bool tensao_medida = false;
 
-static float dif_tensao_max_25, dif_freq_max_25, dif_ang_max_25, tensao_min_25, tempo_25;
+static float dif_tensao_max_25, dif_freq_max_25, dif_ang_max_25, tensao_min_25, tempo_25, linha_morta_25;
 static float tensao_barra_25 = 0, dif_tensao_25 = 0, dif_freq_25 = 0, dif_ang_25 = 0;
 static double soma_barra_25 = 0;
 static int amostras_rms_barra_25 = 0;
 static long sem_barra_25 = 0;
-static bool enable_25 = true, liberado_25 = false;
+static bool enable_25 = true, liberado_25 = false, liberado_linha_morta_25 = false;
+static char lista_86[100] = " TODAS ";
+static const char *fechamento_recusado = "";
 struct timeval start_25;
 
 void sigint_handler(int signalId)
@@ -175,17 +199,17 @@ void sigint_handler(int signalId)
 	running = 0;
 }
 
-void funcao_50_62BF()
+void funcao_50BF()
 {
     if (contador9 == true)
     {
-        gettimeofday(&start_50_62BF, NULL);
+        gettimeofday(&start_50BF, NULL);
         contador9 = false;
     }
-    gettimeofday(&stop_50_62BF, NULL);
-    time_50_62BF = (float)(stop_50_62BF.tv_sec - start_50_62BF.tv_sec);
-    time_50_62BF += (stop_50_62BF.tv_usec - start_50_62BF.tv_usec) / (float)MICRO_PER_SECOND;
-    if ((time_50_62BF) >= 0.250)
+    gettimeofday(&stop_50BF, NULL);
+    time_50BF = (float)(stop_50BF.tv_sec - start_50BF.tv_sec);
+    time_50BF += (stop_50BF.tv_usec - start_50BF.tv_usec) / (float)MICRO_PER_SECOND;
+    if ((time_50BF) >= 0.250)
     {
         IedServer_updateBooleanAttributeValue(iedServer, IEDMODEL_PRO_BFR1RBRF1_OpEx_general, true);
     }
@@ -223,10 +247,12 @@ void funcao_50()
             IedServer_updateBooleanAttributeValue(iedServer, IEDMODEL_ANN_SVGGIO3_Ind06_stVal, true);
             IedServer_updateBooleanAttributeValue(iedServer, IEDMODEL_PRO_TRIPPTRC1_Tr_general, true);
         }
-        if (((corrente_primarioA) || (corrente_primarioB) || (corrente_primarioC)) > pick_up_50)
+        if ((corrente_primarioA > pick_up_50) || (corrente_primarioB > pick_up_50) || (corrente_primarioC > pick_up_50))
         {
-            funcao_50_62BF();
+            funcao_50BF();
         }
+        else if ((pick_up_50N == 0) || (corrente_primarioN < pick_up_50N))
+            contador9 = true;
         Thread_sleep(17);
     }
 }
@@ -241,14 +267,17 @@ void funcao_50N()
         printf("-------------------------------------------------------------------------------------------------------------\n");
         IedServer_updateBooleanAttributeValue(iedServer, IEDMODEL_ANN_SVGGIO3_Ind14_stVal, true);
         IedServer_updateBooleanAttributeValue(iedServer, IEDMODEL_PRO_TRIPPTRC1_Tr_general, true);
-        funcao_50_62BF();
+        funcao_50BF();
     }
+    else if ((pick_up_50 == 0) || ((corrente_primarioA <= pick_up_50) && (corrente_primarioB <= pick_up_50) && (corrente_primarioC <= pick_up_50)))
+        contador9 = true;
     Thread_sleep(17);
     }
 }
 
 void funcao_51()
 {
+    int funcao = 1;
     while(1){
     M1_51A = corrente_primarioA / pick_up_51;
     act_51A = (dial_51 * (K_51 / ((pow(M1_51A, alfa_51)) - B)));
@@ -289,6 +318,7 @@ void funcao_51()
             IedServer_updateBooleanAttributeValue(iedServer, IEDMODEL_PRO_TRIPPTRC1_Tr_general, true);
         }
     }
+    else enable_51A = true;
     if (act_51B > 0)
     {
         if (enable_51B == true)
@@ -319,6 +349,7 @@ void funcao_51()
             IedServer_updateBooleanAttributeValue(iedServer, IEDMODEL_PRO_TRIPPTRC1_Tr_general, true);
         }
     }
+    else enable_51B = true;
     if (act_51C > 0)
     {
         if (enable_51C == true)
@@ -348,11 +379,14 @@ void funcao_51()
             }
             IedServer_updateBooleanAttributeValue(iedServer, IEDMODEL_PRO_TRIPPTRC1_Tr_general, true);
         }
-    }Thread_sleep(17);}
+    }
+    else enable_51C = true;
+    Thread_sleep(17);}
 }
 
 void funcao_51V()
 {
+    int funcao = 2;
     while(1){
     j = tensao_primarioA / tensao_51V;
 
@@ -395,6 +429,7 @@ void funcao_51V()
             IedServer_updateBooleanAttributeValue(iedServer, IEDMODEL_PRO_TRIPPTRC1_Tr_general, true);
         }
     }
+    else enable_51V_A = true;
     if (act_51V_B > 0)
     {
         if (enable_51V_B == true)
@@ -425,6 +460,7 @@ void funcao_51V()
             IedServer_updateBooleanAttributeValue(iedServer, IEDMODEL_PRO_TRIPPTRC1_Tr_general, true);
         }
     }
+    else enable_51V_B = true;
     if (act_51V_C > 0)
     {
         if (enable_51V_C == true)
@@ -454,14 +490,16 @@ void funcao_51V()
             }
             IedServer_updateBooleanAttributeValue(iedServer, IEDMODEL_PRO_TRIPPTRC1_Tr_general, true);
         }
-    }Thread_sleep(17);}
+    }
+    else enable_51V_C = true;
+    Thread_sleep(17);}
 }
 
 void funcao_51N()
 {
     while(1){
     M1_51N = corrente_primarioN / (pick_up_51N);
-    t = (dial_51N * (K_51N / ((pow(M1_51N, a)) - B)));
+    act_51N = (dial_51N * (K_51N / ((pow(M1_51N, alfa_51N)) - B)));
 
     if (act_51N > 0)
     {
@@ -481,7 +519,9 @@ void funcao_51N()
             IedServer_updateBooleanAttributeValue(iedServer, IEDMODEL_ANN_SVGGIO3_Ind13_stVal, true);
             IedServer_updateBooleanAttributeValue(iedServer, IEDMODEL_PRO_TRIPPTRC1_Tr_general, true);
         }
-    }Thread_sleep(17);}
+    }
+    else enable_51N = true;
+    Thread_sleep(17);}
 }
 
 void funcao_67()
@@ -524,7 +564,7 @@ void funcao_67()
 
     if (torque > 0)
     {
-        M1_67A = corrente_primarioA / (pick_up_67N);
+        M1_67A = corrente_primarioA / (pick_up_67);
         act_67A = (dial_67 * (K_67 / ((pow(M1_67A, alfa_67)) - B)));
         if (act_67A > 0)
         {
@@ -545,7 +585,9 @@ void funcao_67()
                 IedServer_updateBooleanAttributeValue(iedServer, IEDMODEL_PRO_TRIPPTRC1_Tr_general, true);
             }
         }
+        else enable_67A = true;
     }
+    else enable_67A = true;
 
     if (torque1 > 0)
     {
@@ -570,7 +612,9 @@ void funcao_67()
                 IedServer_updateBooleanAttributeValue(iedServer, IEDMODEL_PRO_TRIPPTRC1_Tr_general, true);
             }
         }
+        else enable_67B = true;
     }
+    else enable_67B = true;
 
     if (torque2 > 0)
     {
@@ -595,7 +639,10 @@ void funcao_67()
                 IedServer_updateBooleanAttributeValue(iedServer, IEDMODEL_PRO_TRIPPTRC1_Tr_general, true);
             }
         }
-    }Thread_sleep(17);}
+        else enable_67C = true;
+    }
+    else enable_67C = true;
+    Thread_sleep(17);}
 }
 
 void funcao_67N()
@@ -630,7 +677,10 @@ void funcao_67N()
                 IedServer_updateBooleanAttributeValue(iedServer, IEDMODEL_PRO_TRIPPTRC1_Tr_general, true);
             }
         }
-    }Thread_sleep(17);}
+        else enable_67N = true;
+    }
+    else enable_67N = true;
+    Thread_sleep(17);}
 }
 
 
@@ -704,6 +754,22 @@ static void medir_frequencia(Medidor *m, double v, long long t)
     m->amostras++;
 }
 
+static bool arquivo_mudou(const char *nome, struct timespec *data)
+{
+    struct stat info;
+    if (stat(nome, &info) != 0)
+        return false;
+    if ((info.st_mtim.tv_sec == data->tv_sec) && (info.st_mtim.tv_nsec == data->tv_nsec))
+        return false;
+    *data = info.st_mtim;
+    return true;
+}
+
+static bool disjuntor_aberto()
+{
+    return Dbpos_fromMmsValue(IedServer_getAttributeValue(iedServer, IEDMODEL_PRO_BK1XCBR1_Pos_stVal)) == DBPOS_OFF;
+}
+
 static void ler_ajustes(const char *nome, float *valores[], int n)
 {
     FILE *arquivo = fopen(nome, "r");
@@ -734,8 +800,9 @@ void funcao_27()
 {
     while(1){
     if (tensao_medida == true)
-        avaliar_elemento(&e27, (tensao_primarioA < pick_up_27) || (tensao_primarioB < pick_up_27) ||
-                               (tensao_primarioC < pick_up_27), tempo_27);
+        avaliar_elemento(&e27, (disjuntor_aberto() == false) &&
+                               ((tensao_primarioA < pick_up_27) || (tensao_primarioB < pick_up_27) ||
+                                (tensao_primarioC < pick_up_27)), tempo_27);
     Thread_sleep(17);
     }
 }
@@ -753,6 +820,47 @@ void funcao_59()
 }
 
 
+//Função 86
+static bool no_86(const char *tela)
+{
+    char codigo[12], busca[16];
+    sscanf(tela, "FUNCAO %10s", codigo);
+    sprintf(busca, " %s ", codigo);
+    return (strstr(lista_86, " TODAS ") != NULL) || (strstr(lista_86, busca) != NULL);
+}
+
+static bool bloqueio_86()
+{
+    for (int k = 0; k < 15; k++)
+        if ((IedServer_getBooleanAttributeValue(iedServer, originais[k].ind) == true) && no_86(originais[k].tela))
+            return true;
+    for (int k = 0; k < 4; k++)
+        if ((elementos[k]->sinal == true) && no_86(elementos[k]->tela))
+            return true;
+    return false;
+}
+
+
+//Bloqueio do fechamento (86 e 25)
+static bool fechamento_bloqueado()
+{
+    if (bloqueio_86() == true)
+    {
+        aviso("BLOQUEIO 86: ", "COMANDO DE FECHAR RECUSADO (AGUARDANDO RESET DO TRIP)");
+        fechamento_recusado = "BLOQUEIO 86 (AGUARDANDO RESET DO TRIP)";
+        return true;
+    }
+    if ((dif_tensao_max_25 > 0) && (liberado_25 == false))
+    {
+        aviso("FUNÇÃO 25: ", "COMANDO DE FECHAR BLOQUEADO (SEM SINCRONISMO)");
+        fechamento_recusado = "FUNCAO 25 (SEM SINCRONISMO)";
+        return true;
+    }
+    fechamento_recusado = "";
+    return false;
+}
+
+
 //Reset do trip
 void funcao_reset_trip()
 {
@@ -765,19 +873,27 @@ void funcao_reset_trip()
         IEDMODEL_ANN_SVGGIO3_Ind14_stVal, IEDMODEL_ANN_SVGGIO3_Ind20_stVal, IEDMODEL_ANN_SVGGIO3_Ind21_stVal,
         IEDMODEL_ANN_SVGGIO3_Ind22_stVal, IEDMODEL_PRO_BFR1RBRF1_OpEx_general, IEDMODEL_PRO_TRIPPTRC1_Tr_general};
     int n_indicacoes = sizeof(indicacoes) / sizeof(indicacoes[0]);
-    struct stat info;
-    time_t data_reset = 0;
-    long data_reset_ns = 0;
-    if (stat("Reset_trip.txt", &info) == 0) {
-        data_reset = info.st_mtime;
-        data_reset_ns = info.st_mtim.tv_nsec;
-    }
+    struct timespec data_reset = {0, 0}, data_comando = {0, 0};
+    arquivo_mudou("Reset_trip.txt", &data_reset);
+    arquivo_mudou("Comando_disjuntor.txt", &data_comando);
     while(1){
-    if ((stat("Reset_trip.txt", &info) == 0) &&
-        ((info.st_mtime != data_reset) || (info.st_mtim.tv_nsec != data_reset_ns)))
+    if (arquivo_mudou("Comando_disjuntor.txt", &data_comando))
     {
-        data_reset = info.st_mtime;
-        data_reset_ns = info.st_mtim.tv_nsec;
+        int fechar = -1;
+        FILE *arquivo = fopen("Comando_disjuntor.txt", "r");
+        if (arquivo != NULL) {
+            fscanf(arquivo, "%d", &fechar);
+            fclose(arquivo);
+        }
+        if ((fechar == 0) || ((fechar == 1) && (fechamento_bloqueado() == false)))
+        {
+            aviso("", (fechar == 1) ? "COMANDO DE FECHAR O DISJUNTOR" : "COMANDO DE ABRIR O DISJUNTOR");
+            IedServer_updateBooleanAttributeValue(iedServer, IEDMODEL_CON_RBGGIO1_SPCSO01_stVal, (fechar == 1));
+            IedServer_updateBooleanAttributeValue(iedServer, IEDMODEL_CON_RBGGIO1_SPCSO02_stVal, (fechar == 0));
+        }
+    }
+    if (arquivo_mudou("Reset_trip.txt", &data_reset))
+    {
         for (int k = 0; k < 4; k++) {
             elementos[k]->sinal = false;
             elementos[k]->trip = false;
@@ -787,6 +903,35 @@ void funcao_reset_trip()
         aviso("", "RESET DO TRIP");
     }
     Thread_sleep(100);
+    }
+}
+
+
+//Função 86
+void funcao_86()
+{
+    bool abriu_no_trip = false;
+    while(1){
+    if (IedServer_getBooleanAttributeValue(iedServer, IEDMODEL_PRO_TRIPPTRC1_Tr_general) == true)
+    {
+        if (abriu_no_trip == false)
+        {
+            IedServer_updateBooleanAttributeValue(iedServer, IEDMODEL_CON_RBGGIO1_SPCSO01_stVal, false);
+            IedServer_updateBooleanAttributeValue(iedServer, IEDMODEL_CON_RBGGIO1_SPCSO02_stVal, true);
+            abriu_no_trip = true;
+        }
+        if ((bloqueio_86() == false) && (disjuntor_aberto() == true))
+        {
+            for (int k = 0; k < 4; k++) {
+                elementos[k]->trip = false;
+                elementos[k]->enable = true;
+            }
+            IedServer_updateBooleanAttributeValue(iedServer, IEDMODEL_PRO_TRIPPTRC1_Tr_general, false);
+        }
+    }
+    else
+        abriu_no_trip = false;
+    Thread_sleep(17);
     }
 }
 
@@ -803,8 +948,12 @@ static void liberar_25(bool liberar, const char *texto)
 void funcao_25()
 {
     while(1){
+    bool sincronismo = false, medicao = false;
+    bool linha_morta = (linha_morta_25 > 0) && (tensao_medida == true) && (tensao_primarioA <= linha_morta_25) &&
+                       (barra.valida == true) && (tensao_barra_25 >= tensao_min_25);
     if ((tensao_medida == true) && (linha.valida == true) && (barra.valida == true))
     {
+        medicao = true;
         dif_tensao_25 = fabs(tensao_primarioA - tensao_barra_25);
         dif_freq_25 = fabs(linha.frequencia - barra.frequencia);
         dif_ang_25 = fmod((barra.hora_cruzamento - linha.hora_cruzamento) * 1e-9 * linha.frequencia * 360.0, 360.0);
@@ -812,30 +961,30 @@ void funcao_25()
         if (dif_ang_25 < -180) dif_ang_25 = dif_ang_25 + 360;
         IedServer_updateBooleanAttributeValue(iedServer, IEDMODEL_PRO_SYN1RSYN1_HzInd_stVal, (dif_freq_25 > dif_freq_max_25));
 
-        if ((tensao_primarioA >= tensao_min_25) && (tensao_barra_25 >= tensao_min_25) &&
-            (dif_tensao_25 <= dif_tensao_max_25) && (dif_freq_25 <= dif_freq_max_25) &&
-            (fabs(dif_ang_25) <= dif_ang_max_25))
+        sincronismo = (tensao_primarioA >= tensao_min_25) && (tensao_barra_25 >= tensao_min_25) &&
+                      (dif_tensao_25 <= dif_tensao_max_25) && (dif_freq_25 <= dif_freq_max_25) &&
+                      (fabs(dif_ang_25) <= dif_ang_max_25);
+    }
+    if (sincronismo || linha_morta)
+    {
+        if ((enable_25 == true) || (liberado_linha_morta_25 != linha_morta))
         {
-            if (enable_25 == true)
-            {
-                gettimeofday(&start_25, NULL);
-                enable_25 = false;
-            }
-            if ((segundos_desde(&start_25) >= tempo_25) && (liberado_25 == false))
-                liberar_25(true, "SINCRONISMO VERIFICADO - FECHAMENTO LIBERADO");
-        }
-        else
-        {
-            enable_25 = true;
+            gettimeofday(&start_25, NULL);
+            enable_25 = false;
+            liberado_linha_morta_25 = linha_morta;
             if (liberado_25 == true)
-                liberar_25(false, "SEM SINCRONISMO - FECHAMENTO BLOQUEADO");
+                liberar_25(false, "MUDOU A CONDICAO DE LIBERACAO - FECHAMENTO BLOQUEADO");
         }
+        if ((segundos_desde(&start_25) >= tempo_25) && (liberado_25 == false))
+            liberar_25(true, linha_morta ? "LINHA MORTA E BARRA VIVA - FECHAMENTO LIBERADO"
+                                         : "SINCRONISMO VERIFICADO - FECHAMENTO LIBERADO");
     }
     else
     {
         enable_25 = true;
         if (liberado_25 == true)
-            liberar_25(false, "SEM MEDIÇÃO DOS DOIS LADOS - FECHAMENTO BLOQUEADO");
+            liberar_25(false, medicao ? "SEM SINCRONISMO - FECHAMENTO BLOQUEADO"
+                                      : "SEM MEDIÇÃO DOS DOIS LADOS - FECHAMENTO BLOQUEADO");
     }
     Thread_sleep(17);
     }
@@ -998,6 +1147,8 @@ svUpdateListener (SVSubscriber subscriber, void* parameter, SVSubscriber_ASDU as
         tensao_primarioA = sqrt(SVrms_deltaA1 / 80);
         tensao_primarioB = sqrt(SVrms_deltaB1 / 80);
         tensao_primarioC = sqrt(SVrms_deltaC1 / 80);
+        corrente_primarioN = sqrt(SVrms_deltaN / 80);
+        tensao_primarioN = sqrt(SVrms_deltaN1 / 80);
         tensao_medida = true;
         
         
@@ -1006,6 +1157,8 @@ svUpdateListener (SVSubscriber subscriber, void* parameter, SVSubscriber_ASDU as
         an[3] = (ang1 - ang4)*4.5;
         an[4] = (ang1 - ang5)*4.5;
         an[5] = (ang1 - ang6)*4.5;
+        an[6] = (ang1 - ang7)*4.5;
+        an[7] = (ang1 - ang8)*4.5;
 
         if(an[1]<0){
             an[1] = 360 + an[1];
@@ -1017,7 +1170,15 @@ svUpdateListener (SVSubscriber subscriber, void* parameter, SVSubscriber_ASDU as
             an[4] = 360 + an[4];
         }if(an[5]<0){
             an[5] = 360 + an[5];
+        }if(an[6]<0){
+            an[6] = 360 + an[6];
+        }if(an[7]<0){
+            an[7] = 360 + an[7];
         }
+        double modulos[6] = {tensao_primarioA, tensao_primarioB, tensao_primarioC,
+                             corrente_primarioA, corrente_primarioB, corrente_primarioC};
+        for (int k = 1; k < 6; k++)
+            if (modulos[k] < 1.0) an[k] = 0;
 
         /*funcao_50();
         funcao_50N();
@@ -1049,21 +1210,30 @@ svUpdateListener (SVSubscriber subscriber, void* parameter, SVSubscriber_ASDU as
             else {
                 printf("   Frequencia medida: --- (sem tensao na fase A)\n");
             }
+            for (int k = 0; k < 15; k++)
+                if (IedServer_getBooleanAttributeValue(iedServer, originais[k].ind) == true) printf("   %s\n", originais[k].tela);
             for (int k = 0; k < 4; k++)
                 if (elementos[k]->sinal == true) printf("   %s\n", elementos[k]->tela);
             if (dif_tensao_max_25 > 0) {
                 if (barra.valida == true) {
                     printf("   Barra (%s): %.2f [V] | %.3f Hz\n", nome_barra, tensao_barra_25, barra.frequencia);
-                    printf("   Diferencas linha-barra: %.2f [V] | %.3f Hz | %.1f graus\n", dif_tensao_25, dif_freq_25, dif_ang_25);
+                    if (linha.valida == true)
+                        printf("   Diferencas linha-barra: %.2f [V] | %.3f Hz | %.1f graus\n", dif_tensao_25, dif_freq_25, dif_ang_25);
+                    else
+                        printf("   Diferencas linha-barra: %.2f [V] | --- (sem tensao na linha)\n", dif_tensao_25);
                 }
                 else {
                     printf("   Barra (%s): --- (sem amostras ou sem tensao)\n", nome_barra);
                 }
-                printf("   FUNCAO 25: %s\n", (liberado_25 == true) ? "SINCRONISMO OK (fechamento liberado)"
-                                                                   : "SEM SINCRONISMO (fechamento bloqueado)");
+                printf("   FUNCAO 25: %s\n", (liberado_25 == false) ? "SEM SINCRONISMO (fechamento bloqueado)" :
+                       (liberado_linha_morta_25 == true) ? "LINHA MORTA E BARRA VIVA (fechamento liberado)"
+                                                         : "SINCRONISMO OK (fechamento liberado)");
             }
-            if (IedServer_getBooleanAttributeValue(iedServer, IEDMODEL_PRO_TRIPPTRC1_Tr_general) == true)
-                printf("   TRIP ATIVO (aguardando reset do trip)\n");
+            printf("   DISJUNTOR: %s\n", disjuntor_aberto() ? "ABERTO" : "FECHADO");
+            if (bloqueio_86() == true)
+                printf("   TRIP ATIVO - BLOQUEIO 86 (aguardando reset do trip)\n");
+            if (fechamento_recusado[0] != '\0')
+                printf("   COMANDO DE FECHAR RECUSADO: %s\n", fechamento_recusado);
             printf("-----------------------------------------------------\n");
             IedServer_updateFloatAttributeValue(iedServer, IEDMODEL_MET_METMMXU1_A_phsA_cVal_mag_f, corrente_primarioA);
             IedServer_updateFloatAttributeValue(iedServer, IEDMODEL_MET_METMMXU1_A_phsB_cVal_mag_f, corrente_primarioB);
@@ -1087,25 +1257,26 @@ svUpdateListener (SVSubscriber subscriber, void* parameter, SVSubscriber_ASDU as
         SVrms_deltaA1=0;
         SVrms_deltaB1=0;
         SVrms_deltaC1=0;
+        SVrms_deltaN=0;
+        SVrms_deltaN1=0;
         contador1 = true;
         contador2 = true;
         contador3 = true;
         contador4 = true;
         contador5 = true;
         contador6 = true;
+        contador12 = true;
+        contador13 = true;
     }
 }
 
 
-void
+ControlHandlerResult
 controlHandlerForBinaryOutput(ControlAction action, void* parameter, MmsValue* value, bool test)
 {
-    if ((dif_tensao_max_25 > 0) && (MmsValue_getType(value) == MMS_BOOLEAN) &&
-        (MmsValue_getBoolean(value) == true) && (liberado_25 == false))
-    {
-        aviso("FUNÇÃO 25: ", "COMANDO DE FECHAR BLOQUEADO (SEM SINCRONISMO)");
-        return;
-    }
+    if ((MmsValue_getType(value) == MMS_BOOLEAN) && (MmsValue_getBoolean(value) == true) &&
+        (fechamento_bloqueado() == true))
+        return CONTROL_RESULT_FAILED;
 
     if (MmsValue_getType(value) == MMS_BOOLEAN) {
         printf("received binary control command: ");
@@ -1166,6 +1337,7 @@ controlHandlerForBinaryOutput(ControlAction action, void* parameter, MmsValue* v
         
     }
 
+    return CONTROL_RESULT_OK;
 }
 
 static void
@@ -1244,7 +1416,7 @@ gooseListener2(GooseSubscriber subscriber, void* parameter)
         IedServer_updateDbposValue(iedServer, IEDMODEL_PRO_BK1XCBR1_Pos_stVal, DBPOS_ON);
         IedServer_updateBooleanAttributeValue(iedServer, IEDMODEL_CON_RBGGIO1_SPCSO01_stVal, false);
     }else{
-        IedServer_updateDbposValue(iedServer, IEDMODEL_PRO_BK1XCBR1_Pos_stVal, DBPOS_INTERMEDIATE_STATE);
+        IedServer_updateDbposValue(iedServer, IEDMODEL_PRO_BK1XCBR1_Pos_stVal, DBPOS_OFF);
         IedServer_updateBooleanAttributeValue(iedServer, IEDMODEL_CON_RBGGIO1_SPCSO02_stVal, false);
     }
 
@@ -1357,11 +1529,23 @@ main(int argc, char** argv)
     float *ajustes_81[] = {&pick_up_81U, &tempo_81U, &pick_up_81O, &tempo_81O};
     float *ajustes_27[] = {&pick_up_27, &tempo_27};
     float *ajustes_59[] = {&pick_up_59, &tempo_59};
-    float *ajustes_25[] = {&dif_tensao_max_25, &dif_freq_max_25, &dif_ang_max_25, &tensao_min_25, &tempo_25};
+    float *ajustes_25[] = {&dif_tensao_max_25, &dif_freq_max_25, &dif_ang_max_25, &tensao_min_25, &tempo_25,
+                           &linha_morta_25};
     ler_ajustes("Ajustes_81.txt", ajustes_81, 4);
     ler_ajustes("Ajustes_27.txt", ajustes_27, 2);
     ler_ajustes("Ajustes_59.txt", ajustes_59, 2);
-    ler_ajustes("Ajustes_25.txt", ajustes_25, 5);
+    ler_ajustes("Ajustes_25.txt", ajustes_25, 6);
+    FILE *arquivo_86 = fopen("Ajustes_86.txt", "r");
+    if (arquivo_86 != NULL) {
+        char codigo[12];
+        strcpy(lista_86, " ");
+        while ((strlen(lista_86) < 85) && (fscanf(arquivo_86, "%10s", codigo) == 1)) {
+            strcat(lista_86, codigo);
+            strcat(lista_86, " ");
+        }
+        fclose(arquivo_86);
+    }
+    printf("vIED: funcoes com bloqueio 86:%s\n", lista_86);
 
     /*Preparando o código para receber mensagens SV*/
 
@@ -1375,9 +1559,9 @@ main(int argc, char** argv)
 
     //Recepção e Assinatura de mensagens GOOSE
     GooseReceiver receiver = GooseReceiver_create();
-    GooseReceiver_setInterfaceId(receiver, "lo");
+    GooseReceiver_setInterfaceId(receiver, (argc > 1) ? argv[1] : "lo");
     GooseReceiver receiver_mu = GooseReceiver_create();
-    GooseReceiver_setInterfaceId(receiver_mu, "lo");
+    GooseReceiver_setInterfaceId(receiver_mu, (argc > 1) ? argv[1] : "lo");
     GooseSubscriber subscriber = GooseSubscriber_create("SEL_751_1CFG/LLN0$GO$GOOSE_SL_1", NULL); //Especificação de quem o ied irá receber as mensagens goose
     GooseSubscriber subscriber1 = GooseSubscriber_create("VIED_50_2CFG/LLN0$GO$GOOSE_VIED_50_2", NULL); //Especificação de quem o ied irá receber as mensagens goose
     GooseSubscriber subscriber2 = GooseSubscriber_create("MUBinIO_BinaryInputs/LLN0$GO$VMU_01_GOOSE", NULL); //Especificação de quem o ied irá receber as mensagens goose
@@ -1452,6 +1636,8 @@ main(int argc, char** argv)
     }
     thread_reset = Thread_create((ThreadExecutionFunction)funcao_reset_trip, (void *) thread_reset, false);
     Thread_start(thread_reset);
+    thread_86 = Thread_create((ThreadExecutionFunction)funcao_86, (void *) thread_86, false);
+    Thread_start(thread_86);
 
     IedServer_setGoCBHandler(iedServer, goCbEventHandler, NULL);
 
@@ -1495,6 +1681,7 @@ main(int argc, char** argv)
 
         IedServer_updateFloatAttributeValue(iedServer, IEDMODEL_ANN_MVGGIO12_AnIn01_mag_f, corrente_primarioA);
         IedServer_updateBooleanAttributeValue(iedServer, IEDMODEL_ANN_INAGGIO1_Ind01_stVal, true);
+
         Thread_sleep(17);
 
     }
@@ -1502,9 +1689,7 @@ main(int argc, char** argv)
     /* stop MMS server - close TCP server socket and all client sockets */
         IedServer_stop(iedServer);
 
-        /* Cleanup - free all resources */
-        SVReceiver_destroy(receiverSV);
-        IedServer_destroy(iedServer);
+        SVReceiver_stop(receiverSV);
 
 
     return 0;
