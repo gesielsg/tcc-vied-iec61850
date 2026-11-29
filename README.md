@@ -6,7 +6,7 @@ Cada etapa fica numa pasta própria:
 
 - `MU_27_59_81` e `VIED_27_59_81`: funções 27, 59 e 81
 - `MU_25`: vMU da função 25. Dá para rodar várias cópias ao mesmo tempo (até 5). O número de cada uma fica no arquivo `ID_MU.txt`: a 1 é a da linha (`VMU01`) e a 2 é a da barra (`VMU02`), que não tem disjuntor
-- `VIED_25`: vIED com a função 25, que recebe as duas vMUs e compara tensão, frequência e ângulo da linha com os da barra. Os ajustes ficam em `Ajustes_25.txt`
+- `VIED_25`: vIED com as funções 25 e 86. A 25 recebe as duas vMUs e compara tensão, frequência e ângulo da linha com os da barra (ajustes em `Ajustes_25.txt`). Qualquer trip abre o disjuntor, e a 86 impede o fechamento até o reset do trip (funções escolhidas em `Ajustes_86.txt`)
 
 ## Compilar
 
