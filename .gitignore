@@ -11,3 +11,4 @@ __pycache__/
 # pacotes e arquivos temporários
 *.zip
 *.swp
+*.tmp
