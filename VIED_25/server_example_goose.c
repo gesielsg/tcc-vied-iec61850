@@ -138,11 +138,13 @@ static float tempo_decorrido_81U, tempo_decorrido_81O;
 
 //Variáveis da função 27
 static bool enable_27 = true, trip_27 = false, indicacao_27 = false;
+static char fases_27[20] = "";
 struct timeval start_27, stop_27;
 static float tempo_decorrido_27;
 
 //Variáveis da função 59
 static bool enable_59 = true, trip_59 = false, indicacao_59 = false;
+static char fases_59[20] = "";
 struct timeval start_59, stop_59;
 static float tempo_decorrido_59;
 
@@ -726,6 +728,33 @@ static void medir_frequencia_barra(double tensao, long long hora)
     contador_amostras_barra++;
 }
 
+//Escreve as fases que passaram do ajuste, por exemplo "FASE A" ou "FASES A E C"
+static void montar_fases(char *fases, bool fase_a, bool fase_b, bool fase_c)
+{
+    const char *nomes[3] = {"A", "B", "C"};
+    bool passou[3] = {fase_a, fase_b, fase_c};
+    int quantidade = fase_a + fase_b + fase_c;
+    int escritas = 0;
+    if (quantidade > 1)
+        strcpy(fases, "FASES ");
+    else
+        strcpy(fases, "FASE ");
+    for (int i = 0; i < 3; i++)
+    {
+        if (passou[i] == false)
+            continue;
+        if (escritas > 0)
+        {
+            if (escritas == quantidade - 1)
+                strcat(fases, " E ");
+            else
+                strcat(fases, ", ");
+        }
+        strcat(fases, nomes[i]);
+        escritas++;
+    }
+}
+
 static bool disjuntor_aberto()
 {
     return Dbpos_fromMmsValue(IedServer_getAttributeValue(iedServer, IEDMODEL_PRO_BK1XCBR1_Pos_stVal)) == DBPOS_OFF;
@@ -809,8 +838,10 @@ void funcao_27()
     while(1){
     if (tensao_medida == true)
     {
-        if ((disjuntor_aberto() == false) &&
-            ((tensao_primarioA < pick_up_27) || (tensao_primarioB < pick_up_27) || (tensao_primarioC < pick_up_27)))
+        bool fase_a = (tensao_primarioA < pick_up_27);
+        bool fase_b = (tensao_primarioB < pick_up_27);
+        bool fase_c = (tensao_primarioC < pick_up_27);
+        if ((disjuntor_aberto() == false) && (fase_a || fase_b || fase_c))
         {
             if (enable_27 == true)
             {
@@ -825,7 +856,10 @@ void funcao_27()
             {
                 trip_27 = true;
                 indicacao_27 = true;
-                aviso("ATUAR FUNÇÃO ", "27: SUBTENSÃO");
+                montar_fases(fases_27, fase_a, fase_b, fase_c);
+                char texto[40];
+                snprintf(texto, sizeof(texto), "27: SUBTENSÃO %s", fases_27);
+                aviso("ATUAR FUNÇÃO ", texto);
                 IedServer_updateBooleanAttributeValue(iedServer, IEDMODEL_PRO_P1TPTUV1_Op_general, true);
                 IedServer_updateBooleanAttributeValue(iedServer, IEDMODEL_ANN_SVGGIO3_Ind15_stVal, true);
                 IedServer_updateBooleanAttributeValue(iedServer, IEDMODEL_PRO_TRIPPTRC1_Tr_general, true);
@@ -850,7 +884,10 @@ void funcao_59()
     while(1){
     if (tensao_medida == true)
     {
-        if ((tensao_primarioA > pick_up_59) || (tensao_primarioB > pick_up_59) || (tensao_primarioC > pick_up_59))
+        bool fase_a = (tensao_primarioA > pick_up_59);
+        bool fase_b = (tensao_primarioB > pick_up_59);
+        bool fase_c = (tensao_primarioC > pick_up_59);
+        if (fase_a || fase_b || fase_c)
         {
             if (enable_59 == true)
             {
@@ -865,7 +902,10 @@ void funcao_59()
             {
                 trip_59 = true;
                 indicacao_59 = true;
-                aviso("ATUAR FUNÇÃO ", "59: SOBRETENSÃO");
+                montar_fases(fases_59, fase_a, fase_b, fase_c);
+                char texto[40];
+                snprintf(texto, sizeof(texto), "59: SOBRETENSÃO %s", fases_59);
+                aviso("ATUAR FUNÇÃO ", texto);
                 IedServer_updateBooleanAttributeValue(iedServer, IEDMODEL_PRO_P1TPTOV1_Op_general, true);
                 IedServer_updateBooleanAttributeValue(iedServer, IEDMODEL_ANN_SVGGIO3_Ind16_stVal, true);
                 IedServer_updateBooleanAttributeValue(iedServer, IEDMODEL_PRO_TRIPPTRC1_Tr_general, true);
@@ -1353,8 +1393,8 @@ svUpdateListener (SVSubscriber subscriber, void* parameter, SVSubscriber_ASDU as
             if (atuou(IEDMODEL_ANN_SVGGIO3_Ind12_stVal)) printf("   FUNCAO 67N (DIRECIONAL DE SOBRECORRENTE DE NEUTRO) ATUOU\n");
             if (indicacao_81U == true) printf("   FUNCAO 81U (SUBFREQUENCIA) ATUOU\n");
             if (indicacao_81O == true) printf("   FUNCAO 81O (SOBREFREQUENCIA) ATUOU\n");
-            if (indicacao_27 == true) printf("   FUNCAO 27 (SUBTENSAO) ATUOU\n");
-            if (indicacao_59 == true) printf("   FUNCAO 59 (SOBRETENSAO) ATUOU\n");
+            if (indicacao_27 == true) printf("   FUNCAO 27 (SUBTENSAO %s) ATUOU\n", fases_27);
+            if (indicacao_59 == true) printf("   FUNCAO 59 (SOBRETENSAO %s) ATUOU\n", fases_59);
             if (dif_tensao_max_25 > 0) {
                 if (frequencia_valida_barra == true) {
                     printf("   Barra (%s): %.2f [V] | %.3f Hz\n", nome_barra, tensao_barra_25, frequencia_barra);
