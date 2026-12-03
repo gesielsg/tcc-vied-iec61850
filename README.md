@@ -4,10 +4,10 @@ Código do meu TCC em Engenharia Elétrica na UFC. A base é a versão do vIED e
 
 ## Pastas
 
-- `VIED_25` e `MU_25`: versão final, com as funções 25, 27, 59, 81 e 86 e as interfaces gráficas
-- `VIED_27_59_81` e `MU_27_59_81`: etapa anterior, só com as funções 27, 59 e 81
+- `VIED_25`: vIED com as funções 25, 27, 59, 81 e 86 e a interface gráfica
+- `MU_25`: vMU com a interface gráfica
 
-Na versão final:
+Funcionamento:
 
 - Cada vMU tem um número de 1 a 5 no arquivo `ID_MU.txt`. Para a função 25 são duas cópias da pasta `MU_25`, uma com o número 1 (lado da linha, `VMU01`) e outra com o número 2 (lado da barra, `VMU02`)
 - O vIED escolhe qual vMU é a da linha e qual é a da barra no arquivo `Origem_SV.txt`
