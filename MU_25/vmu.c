@@ -35,8 +35,8 @@
 #include <errno.h>
 #include <sys/stat.h>
 
-#define SAMPLE_RATE 4800ULL
-#define NS_PER_SEC 1000000000ULL
+#define AMOSTRAS_POR_SEGUNDO 4800ULL
+#define NS_POR_SEGUNDO 1000000000ULL
 
 #define _USE_MATH_DEFINES
 #include <math.h>
@@ -81,36 +81,35 @@ static SVPublisher_ASDU asdu;
 
 static float vol10, vol20, vol30;
 static float amp10, amp20, amp30;
-static float an[6], f;
+static float an[6], frequencia;
 
 static int id_mu = 1;
-static int tem_disjuntor = -1;
 static bool disjuntor_aberto = false;
 static char nome_mu[6];
 extern GSEControlBlock iedModel_BinIO_BinaryInputs_LLN0_gse0;
 
 static void
-waitUntilSample(struct timespec startTime, uint64_t sampleNumber)
+esperar_amostra(struct timespec inicio_envio, uint64_t numero_amostra)
 {
-    uint64_t totalNs = (sampleNumber * NS_PER_SEC) / SAMPLE_RATE;
+    uint64_t tempo_ns = (numero_amostra * NS_POR_SEGUNDO) / AMOSTRAS_POR_SEGUNDO;
 
-    struct timespec nextTime = startTime;
+    struct timespec proximo_instante = inicio_envio;
 
-    nextTime.tv_sec += totalNs / NS_PER_SEC;
-    nextTime.tv_nsec += totalNs % NS_PER_SEC;
+    proximo_instante.tv_sec += tempo_ns / NS_POR_SEGUNDO;
+    proximo_instante.tv_nsec += tempo_ns % NS_POR_SEGUNDO;
 
-    if (nextTime.tv_nsec >= NS_PER_SEC)
+    if (proximo_instante.tv_nsec >= NS_POR_SEGUNDO)
     {
-        nextTime.tv_sec++;
-        nextTime.tv_nsec -= NS_PER_SEC;
+        proximo_instante.tv_sec++;
+        proximo_instante.tv_nsec -= NS_POR_SEGUNDO;
     }
 
-    int result;
+    int resultado;
 
     do
     {
-        result = clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &nextTime, NULL);
-    } while (result == EINTR);
+        resultado = clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &proximo_instante, NULL);
+    } while (resultado == EINTR);
 }
 
 static void
@@ -201,7 +200,7 @@ gooseListener(GooseSubscriber subscriber, void *parameter)
         fscanf(file, "%f\n", &an[4]);
         fscanf(file, "%f\n", &vol30);
         fscanf(file, "%f\n", &an[5]);
-        fscanf(file, "%f\n", &f);
+        fscanf(file, "%f\n", &frequencia);
         fclose(file);
     }
 
@@ -233,20 +232,17 @@ int main(int argc, char **argv)
 {
     char *svInterface;
 
-    FILE *fileId = fopen("ID_MU.txt", "r");
-    if (fileId != NULL) {
-        fscanf(fileId, "%d", &id_mu);
-        fscanf(fileId, "%d", &tem_disjuntor);
-        fclose(fileId);
+    FILE *arquivo_id = fopen("ID_MU.txt", "r");
+    if (arquivo_id != NULL) {
+        fscanf(arquivo_id, "%d", &id_mu);
+        fclose(arquivo_id);
     }
     if ((id_mu < 1) || (id_mu > 5))
         id_mu = 1;
-    if ((tem_disjuntor != 0) && (tem_disjuntor != 1))
-        tem_disjuntor = (id_mu == 2) ? 0 : 1;
     sprintf(nome_mu, "VMU0%d", id_mu);
     iedModel_BinIO_BinaryInputs_LLN0_gse0.address->appId = 0x10 * (id_mu - 1) + 0x01;
     iedModel_BinIO_BinaryInputs_LLN0_gse0.address->dstAddress[5] = 0x10 * (id_mu - 1);
-    printf("vMU: esta e a %s (%s, porta MMS %d)\n", nome_mu, (tem_disjuntor == 1) ? "com disjuntor" : "sem disjuntor", 119 + id_mu);
+    printf("vMU: esta e a %s (porta MMS %d)\n", nome_mu, 119 + id_mu);
 
     IedServerConfig config = IedServerConfig_create();
 
@@ -272,16 +268,17 @@ int main(int argc, char **argv)
         // IedServer_setGooseInterfaceIdEx(iedServer, IEDMODEL_CFG_LLN0, "BRep0201", ethernetIfcID);
     }
 
-    if (tem_disjuntor == 1)
-        IedServer_enableGoosePublishing(iedServer);
+    IedServer_enableGoosePublishing(iedServer);
     GooseReceiver receiver = GooseReceiver_create();
-    GooseReceiver_setInterfaceId(receiver, (argc > 1) ? argv[1] : "lo");
+    char *interface_rede = "lo";
+    if (argc > 1)
+        interface_rede = argv[1];
+    GooseReceiver_setInterfaceId(receiver, interface_rede);
     GooseSubscriber subscriber = GooseSubscriber_create("VIED_21L1CFG/LLN0$GO$CONTROL_BK", NULL); // Especificação de quem o ied irá receber as mensagens goose
     GooseSubscriber_setAppId(subscriber, 0x10 * (id_mu - 1) + 0x0A);
     GooseSubscriber_setListener(subscriber, gooseListener, iedServer);
     GooseReceiver_addSubscriber(receiver, subscriber);
-    if (tem_disjuntor == 1)
-        GooseReceiver_start(receiver);
+    GooseReceiver_start(receiver);
 
     IedServer_setGoCBHandler(iedServer, goCbEventHandler, NULL);
 
@@ -304,10 +301,8 @@ int main(int argc, char **argv)
     if (svPublisher)
     {
 
-        if (tem_disjuntor == 1) {
-            IedServer_updateBooleanAttributeValue(iedServer, IEDMODEL_BinIO_BinaryInputs_LPDI3_In_stVal, true);
-            IedServer_enableGoosePublishing(iedServer);
-        }
+        IedServer_updateBooleanAttributeValue(iedServer, IEDMODEL_BinIO_BinaryInputs_LPDI3_In_stVal, true);
+        IedServer_enableGoosePublishing(iedServer);
 
         SVControlBlock *svcb = IedModel_getSVControlBlock(&iedModel, IEDMODEL_Mod3_MU2_LLN0, "MSVCB01");
 
@@ -339,15 +334,14 @@ int main(int argc, char **argv)
         fscanf(file, "%f\n", &an[4]);
         fscanf(file, "%f\n", &vol30);
         fscanf(file, "%f\n", &an[5]);
-        fscanf(file, "%f\n", &f);
+        fscanf(file, "%f\n", &frequencia);
         fclose(file);
 
-        float *ajustes[13] = {&amp10, &an[0], &amp20, &an[1], &amp30, &an[2], &vol10, &an[3], &vol20, &an[4], &vol30, &an[5], &f};
-        struct stat info;
-        stat("AjustesMU.txt", &info);
-        time_t dataAjustes = info.st_mtime;
-        long dataAjustesNs = info.st_mtim.tv_nsec;
-        printf("vMU: f = %.3f Hz | Va = %.1f V | Vb = %.1f V | Vc = %.1f V\n", f, vol10, vol20, vol30);
+        struct stat info_arquivo;
+        stat("AjustesMU.txt", &info_arquivo);
+        time_t data_ajustes = info_arquivo.st_mtime;
+        long data_ajustes_ns = info_arquivo.st_mtim.tv_nsec;
+        printf("vMU: f = %.3f Hz | Va = %.1f V | Vb = %.1f V | Vc = %.1f V\n", frequencia, vol10, vol20, vol30);
         fflush(stdout);
 
         int voltageA;
@@ -371,31 +365,44 @@ int main(int argc, char **argv)
 
         uint64_t nextCycleStart = Hal_getTimeInMs() + 1000;
 
-        struct timespec startTime;
-        clock_gettime(CLOCK_MONOTONIC, &startTime);
+        struct timespec inicio_envio;
+        clock_gettime(CLOCK_MONOTONIC, &inicio_envio);
 
-        uint64_t sampleNumber = 0;
+        uint64_t numero_amostra = 0;
 
         struct timespec agora;
         clock_gettime(CLOCK_REALTIME, &agora);
-        fase = 2 * M_PI * (fmod((double)f * (double)agora.tv_sec, 1.0) + (double)f * agora.tv_nsec * 1e-9);
+        fase = 2 * M_PI * (fmod((double)frequencia * (double)agora.tv_sec, 1.0) + (double)frequencia * agora.tv_nsec * 1e-9);
         fase = fmod(fase, 2 * M_PI);
 
         while (running)
         {
 
-            if (sampleNumber % 48 == 0) {
-                if ((stat("AjustesMU.txt", &info) == 0) &&
-                    ((info.st_mtime != dataAjustes) || (info.st_mtim.tv_nsec != dataAjustesNs))) {
-                    dataAjustes = info.st_mtime;
-                    dataAjustesNs = info.st_mtim.tv_nsec;
-                    file = (disjuntor_aberto == false) ? fopen("AjustesMU.txt", "r") : NULL;
+            if (numero_amostra % 48 == 0) {
+                if ((stat("AjustesMU.txt", &info_arquivo) == 0) &&
+                    ((info_arquivo.st_mtime != data_ajustes) || (info_arquivo.st_mtim.tv_nsec != data_ajustes_ns))) {
+                    data_ajustes = info_arquivo.st_mtime;
+                    data_ajustes_ns = info_arquivo.st_mtim.tv_nsec;
+                    file = NULL;
+                    if (disjuntor_aberto == false)
+                        file = fopen("AjustesMU.txt", "r");
                     if (file != NULL) {
-                        for (int k = 0; k < 13; k++)
-                            fscanf(file, "%f\n", ajustes[k]);
+                        fscanf(file, "%f\n", &amp10);
+                        fscanf(file, "%f\n", &an[0]);
+                        fscanf(file, "%f\n", &amp20);
+                        fscanf(file, "%f\n", &an[1]);
+                        fscanf(file, "%f\n", &amp30);
+                        fscanf(file, "%f\n", &an[2]);
+                        fscanf(file, "%f\n", &vol10);
+                        fscanf(file, "%f\n", &an[3]);
+                        fscanf(file, "%f\n", &vol20);
+                        fscanf(file, "%f\n", &an[4]);
+                        fscanf(file, "%f\n", &vol30);
+                        fscanf(file, "%f\n", &an[5]);
+                        fscanf(file, "%f\n", &frequencia);
                         fclose(file);
                         printf("vMU: AjustesMU.txt relido: f = %.3f Hz | Va = %.1f V | Vb = %.1f V | Vc = %.1f V\n",
-                               f, vol10, vol20, vol30);
+                               frequencia, vol10, vol20, vol30);
                         fflush(stdout);
                     }
                 }
@@ -474,7 +481,7 @@ int main(int argc, char **argv)
                 SVPublisher_ASDU_setINT32(asdu, vol4, voltageN);
                 SVPublisher_ASDU_setQuality(asdu, vol4q, q);
 
-                SVPublisher_ASDU_setRefrTmNs(asdu, (uint64_t) agora.tv_sec * 1000000000ULL + agora.tv_nsec + sampleNumber * 625000ULL / 3);
+                SVPublisher_ASDU_setRefrTmNs(asdu, (uint64_t) agora.tv_sec * 1000000000ULL + agora.tv_nsec + numero_amostra * 625000ULL / 3);
 
                 SVPublisher_ASDU_setSmpCnt(asdu, (uint16_t)sampleCount);
 
@@ -483,14 +490,14 @@ int main(int argc, char **argv)
 
             sampleCount = ((sampleCount + 1) % 4800);
 
-            fase += 2 * M_PI * f * inter;
+            fase += 2 * M_PI * frequencia * inter;
             if (fase >= 2 * M_PI)
                 fase -= 2 * M_PI;
 
             
 
-            sampleNumber++;
-            waitUntilSample(startTime, sampleNumber);
+            numero_amostra++;
+            esperar_amostra(inicio_envio, numero_amostra);
         }
     }
     else
