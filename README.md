@@ -9,8 +9,8 @@ Código do meu TCC em Engenharia Elétrica na UFC. A base é a versão do vIED e
 
 Funcionamento:
 
-- Cada vMU tem um número de 1 a 5 no arquivo `ID_MU.txt`. Para a função 25 são duas cópias da pasta `MU_25`, uma com o número 1 (lado da linha, `VMU01`) e outra com o número 2 (lado da barra, `VMU02`)
-- O vIED escolhe qual vMU é a da linha e qual é a da barra no arquivo `Origem_SV.txt`
+- Cada vMU tem um número de 1 a 16 no arquivo `ID_MU.txt`. Para a função 25 são duas cópias da pasta `MU_25`, uma com o número 1 (lado da linha, `VMU01`) e outra com o número 2 (lado da barra, `VMU02`)
+- O vIED escolhe qual vMU é a da linha e qual é a da barra no arquivo `Origem_SV.txt` (barra 0 quando não há vMU de barra)
 - A função 25 compara tensão, frequência e ângulo da linha com os da barra antes de liberar o fechamento do disjuntor (ajustes em `Ajustes_25.txt`)
 - Qualquer trip abre o disjuntor, e a função 86 impede o fechamento até o reset do trip (funções escolhidas em `Ajustes_86.txt`)
 
