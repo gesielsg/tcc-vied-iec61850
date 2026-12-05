@@ -6,6 +6,7 @@ Código do meu TCC em Engenharia Elétrica na UFC. A base é a versão do vIED e
 
 - `VIED_25`: vIED com as funções 25, 27, 59, 81 e 86 e a interface gráfica
 - `MU_25`: vMU com a interface gráfica
+- `conteineres`: Dockerfile e scripts para rodar o vIED e as vMUs em contêineres Docker
 
 Funcionamento:
 
@@ -58,3 +59,7 @@ sudo python3 interface_mu.py
 ```
 
 As interfaces compilam e iniciam os programas. Sem elas, dá para compilar com `head -2 vied | bash` (ou `head -2 mu | bash`) e rodar com `sudo ./vied1 lo` (ou `sudo ./mu1 lo`).
+
+## Contêineres
+
+Os scripts da pasta `conteineres` procuram as pastas em `~/VIED/examples`. O par 1 usa `VIED_25`, `MU_25` e `MU2_25`, e o par 2 usa `VIED2_25` e `MU3_25`, que são cópias de `VIED_25` e `MU_25` com outros números. Primeiro rodar `imagem.sh` e `rede_bridge.sh` (ou `rede_macvlan.sh`, para usar a placa de rede do computador), depois um script para cada vIED e vMU.
