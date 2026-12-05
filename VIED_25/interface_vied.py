@@ -10,6 +10,8 @@ import tkinter as tk
 from tkinter import messagebox, ttk
 
 PASTA = os.path.dirname(os.path.abspath(__file__))
+NUMERO = re.match(r"VIED(\d*)_", os.path.basename(PASTA))
+NOME = "vIED " + NUMERO.group(1) if NUMERO and NUMERO.group(1) else "vIED 1"
 
 #Curvas IEC
 CURVAS = {"Inversa": (0.14, 0.02),
@@ -72,7 +74,7 @@ def escrever_numero(valor):
 class InterfaceVIED(tk.Tk):
     def __init__(self):
         super().__init__()
-        self.title("Ajustes e execução do vIED")
+        self.title("Ajustes e execução do " + NOME)
         self.configure(bg=FUNDO)
         ttk.Style(self).theme_use("clam")
 
@@ -83,7 +85,7 @@ class InterfaceVIED(tk.Tk):
         self.processo = None
         self.tela = ""
 
-        titulo = tk.Label(self, text="Ajustes e execução do vIED", font=(FONTE, 15, "bold"),
+        titulo = tk.Label(self, text="Ajustes e execução do " + NOME, font=(FONTE, 15, "bold"),
                           bg="#15263a", fg="white", anchor="w", padx=18, pady=14)
         titulo.grid(row=0, column=0, columnspan=2, sticky="ew")
 
@@ -224,14 +226,14 @@ class InterfaceVIED(tk.Tk):
         quadro.grid(row=1, column=0, sticky="w", padx=14, pady=(0, 12))
 
         tk.Label(quadro, text="vMU de linha", font=(FONTE, 9), bg=CARTAO, fg=TEXTO).grid(row=0, column=0, padx=(0, 6))
-        self.vmu_linha = tk.Spinbox(quadro, from_=1, to=5, width=4, font=(FONTE, 10), justify="right",
+        self.vmu_linha = tk.Spinbox(quadro, from_=1, to=16, width=4, font=(FONTE, 10), justify="right",
                                     relief="flat", highlightthickness=1, highlightbackground=BORDA)
         self.vmu_linha.delete(0, "end")
         self.vmu_linha.insert(0, "1")
         self.vmu_linha.grid(row=0, column=1, padx=(0, 24), ipady=2)
 
         tk.Label(quadro, text="vMU de barra", font=(FONTE, 9), bg=CARTAO, fg=TEXTO).grid(row=0, column=2, padx=(0, 6))
-        self.vmu_barra = tk.Spinbox(quadro, from_=1, to=5, width=4, font=(FONTE, 10), justify="right",
+        self.vmu_barra = tk.Spinbox(quadro, from_=0, to=16, width=4, font=(FONTE, 10), justify="right",
                                     relief="flat", highlightthickness=1, highlightbackground=BORDA)
         self.vmu_barra.delete(0, "end")
         self.vmu_barra.insert(0, "2")
@@ -499,14 +501,17 @@ class InterfaceVIED(tk.Tk):
 
         linha = self.vmu_linha.get().strip()
         barra = self.vmu_barra.get().strip()
-        numeros = ["1", "2", "3", "4", "5"]
-        if linha in numeros and barra in numeros and linha != barra:
+        numeros = [str(n) for n in range(1, 17)]
+        if linha in numeros and (barra in numeros or barra == "0") and linha != barra:
             self.vmu_linha.configure(highlightbackground=BORDA, highlightthickness=1)
             self.vmu_barra.configure(highlightbackground=BORDA, highlightthickness=1)
         else:
             self.vmu_linha.configure(highlightbackground=VERMELHO, highlightthickness=2)
             self.vmu_barra.configure(highlightbackground=VERMELHO, highlightthickness=2)
-            erros.append("vMU de linha e de barra: números de 1 a 5, diferentes")
+            erros.append("vMU de linha de 1 a 16 e vMU de barra de 0 (sem barra) a 16, diferentes")
+        if self.ativa["25"].get() and barra == "0":
+            self.vmu_barra.configure(highlightbackground=VERMELHO, highlightthickness=2)
+            erros.append("Função 25: precisa de uma vMU de barra (diferente de 0)")
 
         if len(erros) > 0:
             messagebox.showerror("vIED", "Corrija os campos em vermelho:\n\n" + "\n".join(erros), parent=self)
