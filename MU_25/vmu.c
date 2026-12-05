@@ -237,9 +237,9 @@ int main(int argc, char **argv)
         fscanf(arquivo_id, "%d", &id_mu);
         fclose(arquivo_id);
     }
-    if ((id_mu < 1) || (id_mu > 5))
+    if ((id_mu < 1) || (id_mu > 16))
         id_mu = 1;
-    sprintf(nome_mu, "VMU0%d", id_mu);
+    sprintf(nome_mu, "VMU%02d", id_mu);
     iedModel_BinIO_BinaryInputs_LLN0_gse0.address->appId = 0x10 * (id_mu - 1) + 0x01;
     iedModel_BinIO_BinaryInputs_LLN0_gse0.address->dstAddress[5] = 0x10 * (id_mu - 1);
     printf("vMU: esta e a %s (porta MMS %d)\n", nome_mu, 119 + id_mu);

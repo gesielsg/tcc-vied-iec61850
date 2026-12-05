@@ -115,7 +115,7 @@ class InterfaceMU(tk.Tk):
 
         tk.Label(cartao, text="Número da vMU", font=(FONTE, 8), bg=CARTAO, fg=CINZA).grid(
             row=1, column=0, sticky="w", padx=(14, 4))
-        self.campo_numero = tk.Spinbox(cartao, from_=1, to=5, width=5, textvariable=self.numero,
+        self.campo_numero = tk.Spinbox(cartao, from_=1, to=16, width=5, textvariable=self.numero,
                                        justify="right", font=(FONTE, 10), relief="flat",
                                        highlightthickness=1, highlightbackground=BORDA)
         self.campo_numero.grid(row=2, column=0, sticky="w", padx=(14, 4), pady=(0, 12), ipady=3)
@@ -177,7 +177,7 @@ class InterfaceMU(tk.Tk):
                 tem_erro = True
 
         numero = self.numero.get().strip()
-        if numero in ["1", "2", "3", "4", "5"]:
+        if numero in [str(n) for n in range(1, 17)]:
             self.campo_numero.configure(highlightbackground=BORDA, highlightthickness=1)
         else:
             self.campo_numero.configure(highlightbackground=VERMELHO, highlightthickness=2)
@@ -292,7 +292,7 @@ class InterfaceMU(tk.Tk):
 
         if self.rodando() and self.id_rodando is not None:
             numero = self.id_rodando
-            texto = texto + f"   |   VMU0{numero}, MMS {119 + numero}, rede {self.rede.get()}"
+            texto = texto + f"   |   VMU{numero:02d}, MMS {119 + numero}, rede {self.rede.get()}"
         self.painel.configure(text=texto)
 
 
