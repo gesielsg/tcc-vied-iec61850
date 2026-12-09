@@ -119,6 +119,8 @@ extern DataSetEntry iedModelds_CFG_LLN0_STATUS_VIED_fcda26;
 extern DataSetEntry iedModelds_CFG_LLN0_STATUS_VIED_fcda27;
 extern DataSetEntry iedModelds_CFG_LLN0_STATUS_VIED_fcda28;
 extern DataSetEntry iedModelds_CFG_LLN0_STATUS_VIED_fcda29;
+extern DataSetEntry iedModelds_CFG_LLN0_STATUS_VIED_fcda30;
+extern DataSetEntry iedModelds_CFG_LLN0_STATUS_VIED_fcda31;
 
 DataSetEntry iedModelds_CFG_LLN0_STATUS_VIED_fcda0 = {
   "PRO",
@@ -417,13 +419,33 @@ DataSetEntry iedModelds_CFG_LLN0_STATUS_VIED_fcda29 = {
   -1,
   NULL,
   NULL,
+  &iedModelds_CFG_LLN0_STATUS_VIED_fcda30
+};
+
+DataSetEntry iedModelds_CFG_LLN0_STATUS_VIED_fcda30 = {
+  "ANN",
+  false,
+  "SVGGIO3$ST$Ind27", 
+  -1,
+  NULL,
+  NULL,
+  &iedModelds_CFG_LLN0_STATUS_VIED_fcda31
+};
+
+DataSetEntry iedModelds_CFG_LLN0_STATUS_VIED_fcda31 = {
+  "ANN",
+  false,
+  "SVGGIO3$ST$Ind28", 
+  -1,
+  NULL,
+  NULL,
   NULL
 };
 
 DataSet iedModelds_CFG_LLN0_STATUS_VIED = {
   "CFG",
   "LLN0$STATUS_VIED",
-  30,
+  32,
   &iedModelds_CFG_LLN0_STATUS_VIED_fcda0,
   &iedModelds_CFG_LLN0_CONTROL_MU
 };
@@ -184628,7 +184650,7 @@ DataAttribute iedModel_ANN_BWCSCBR3_AccAbr_db = {
 extern ReportControlBlock iedModel_CFG_LLN0_report0;
 extern ReportControlBlock iedModel_CFG_LLN0_report1;
 
-ReportControlBlock iedModel_CFG_LLN0_report0 = {&iedModel_CFG_LLN0, "REPORT_1", "VIED_21L1", true, "STATUS_VIED", 4, 27, 111, 500, 0, {0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0}, &iedModel_CFG_LLN0_report1};
+ReportControlBlock iedModel_CFG_LLN0_report0 = {&iedModel_CFG_LLN0, "REPORT_1", "VIED_21L1", true, "STATUS_VIED", 5, 27, 111, 500, 0, {0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0}, &iedModel_CFG_LLN0_report1};
 ReportControlBlock iedModel_CFG_LLN0_report1 = {&iedModel_CFG_LLN0, "REPORT_2", "VIED_21L1", true, "MX_VIED", 3, 27, 15, 250, 0, {0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0}, NULL};
 
 

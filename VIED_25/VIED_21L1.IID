@@ -155,6 +155,8 @@
               <FCDA ldInst="ANN" prefix="SV" lnClass="GGIO" lnInst="3" doName="Ind24" fc="ST" />
               <FCDA ldInst="ANN" prefix="SV" lnClass="GGIO" lnInst="3" doName="Ind25" fc="ST" />
               <FCDA ldInst="ANN" prefix="SV" lnClass="GGIO" lnInst="3" doName="Ind26" fc="ST" />
+              <FCDA ldInst="ANN" prefix="SV" lnClass="GGIO" lnInst="3" doName="Ind27" fc="ST" />
+              <FCDA ldInst="ANN" prefix="SV" lnClass="GGIO" lnInst="3" doName="Ind28" fc="ST" />
             </DataSet>
             <DataSet name="CONTROL_MU">
               <FCDA ldInst="CON" prefix="RB" lnClass="GGIO" lnInst="1" doName="SPCSO01" daName="stVal" fc="ST" />
@@ -167,7 +169,7 @@
               <FCDA ldInst="PRO" prefix="TRIP" lnClass="PTRC" lnInst="1" doName="Tr" daName="general" fc="ST" />
               <FCDA ldInst="PRO" prefix="BK1" lnClass="XCBR" lnInst="1" doName="Pos" daName="stVal" fc="ST" />
             </DataSet>
-            <ReportControl name="REPORT_1" datSet="STATUS_VIED" rptID="VIED_21L1" confRev="4" buffered="true" bufTime="500" indexed="false">
+            <ReportControl name="REPORT_1" datSet="STATUS_VIED" rptID="VIED_21L1" confRev="5" buffered="true" bufTime="500" indexed="false">
               <TrgOps dchg="true" qchg="true" period="true" />
               <OptFields seqNum="true" timeStamp="true" dataSet="true" reasonCode="true" entryID="true" />
               <RptEnabled />
