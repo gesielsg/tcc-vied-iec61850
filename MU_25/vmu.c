@@ -35,7 +35,6 @@
 #include <errno.h>
 #include <sys/stat.h>
 
-#define AMOSTRAS_POR_SEGUNDO 4800ULL
 #define NS_POR_SEGUNDO 1000000000ULL
 
 #define _USE_MATH_DEFINES
@@ -91,25 +90,14 @@ extern GSEControlBlock iedModel_BinIO_BinaryInputs_LLN0_gse0;
 static void
 esperar_amostra(struct timespec inicio_envio, uint64_t numero_amostra)
 {
-    uint64_t tempo_ns = (numero_amostra * NS_POR_SEGUNDO) / AMOSTRAS_POR_SEGUNDO;
+    // n/4800 s = n * 625000/3 ns
+    uint64_t instante_ns = inicio_envio.tv_sec * NS_POR_SEGUNDO + inicio_envio.tv_nsec + numero_amostra * 625000ULL / 3;
 
-    struct timespec proximo_instante = inicio_envio;
+    struct timespec instante;
+    instante.tv_sec = instante_ns / NS_POR_SEGUNDO;
+    instante.tv_nsec = instante_ns % NS_POR_SEGUNDO;
 
-    proximo_instante.tv_sec += tempo_ns / NS_POR_SEGUNDO;
-    proximo_instante.tv_nsec += tempo_ns % NS_POR_SEGUNDO;
-
-    if (proximo_instante.tv_nsec >= NS_POR_SEGUNDO)
-    {
-        proximo_instante.tv_sec++;
-        proximo_instante.tv_nsec -= NS_POR_SEGUNDO;
-    }
-
-    int resultado;
-
-    do
-    {
-        resultado = clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &proximo_instante, NULL);
-    } while (resultado == EINTR);
+    while (clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &instante, NULL) == EINTR);
 }
 
 static void
