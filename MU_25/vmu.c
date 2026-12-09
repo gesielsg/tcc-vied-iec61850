@@ -90,8 +90,9 @@ extern GSEControlBlock iedModel_BinIO_BinaryInputs_LLN0_gse0;
 static void
 esperar_amostra(struct timespec inicio_envio, uint64_t numero_amostra)
 {
-    // n/4800 s = n * 625000/3 ns
-    uint64_t instante_ns = inicio_envio.tv_sec * NS_POR_SEGUNDO + inicio_envio.tv_nsec + numero_amostra * 625000ULL / 3;
+    // instante da amostra n: inicio + n/4800 s (n * 625000/3 ns)
+    uint64_t instante_ns = inicio_envio.tv_sec * NS_POR_SEGUNDO + inicio_envio.tv_nsec;
+    instante_ns += numero_amostra * 625000ULL / 3;
 
     struct timespec instante;
     instante.tv_sec = instante_ns / NS_POR_SEGUNDO;
