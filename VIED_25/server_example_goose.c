@@ -150,14 +150,14 @@ static float tempo_decorrido_59;
 
 //Variáveis da medição de frequência da linha
 static double tensao_anterior_linha = 0, cruzamento_anterior_linha = -1;
-static long long hora_anterior_linha = 0, hora_cruzamento_linha = 0;
+static double contador_anterior_linha = 0, posicao_cruzamento_linha = 0;
 static long contador_amostras_linha = 0, amostra_ultimo_cruzamento_linha = 0;
 static float frequencia_linha = 0;
 static bool frequencia_valida_linha = false;
 
 //Variáveis da medição de frequência da barra
 static double tensao_anterior_barra = 0, cruzamento_anterior_barra = -1;
-static long long hora_anterior_barra = 0, hora_cruzamento_barra = 0;
+static double contador_anterior_barra = 0, posicao_cruzamento_barra = 0;
 static long contador_amostras_barra = 0, amostra_ultimo_cruzamento_barra = 0;
 static float frequencia_barra = 0;
 static bool frequencia_valida_barra = false;
@@ -676,7 +676,7 @@ static void aviso(const char *prefixo, const char *texto)
     printf(TRACOS);
 }
 
-static void medir_frequencia_linha(double tensao, long long hora)
+static void medir_frequencia_linha(double tensao, int contador)
 {
     if ((tensao_anterior_linha < 0) && (tensao >= 0))
     {
@@ -693,16 +693,18 @@ static void medir_frequencia_linha(double tensao, long long hora)
         }
         cruzamento_anterior_linha = cruzamento;
         amostra_ultimo_cruzamento_linha = contador_amostras_linha;
-        hora_cruzamento_linha = hora_anterior_linha + (long long)(fracao * (hora - hora_anterior_linha));
+        // posicao do cruzamento dentro do segundo, em amostras (smpCnt de 0 a 4799)
+        double intervalo = fmod(contador - contador_anterior_linha + 4800, 4800);
+        posicao_cruzamento_linha = fmod(contador_anterior_linha + fracao * intervalo, 4800);
     }
     if ((contador_amostras_linha - amostra_ultimo_cruzamento_linha) > 200)
         frequencia_valida_linha = false;
     tensao_anterior_linha = tensao;
-    hora_anterior_linha = hora;
+    contador_anterior_linha = contador;
     contador_amostras_linha++;
 }
 
-static void medir_frequencia_barra(double tensao, long long hora)
+static void medir_frequencia_barra(double tensao, int contador)
 {
     if ((tensao_anterior_barra < 0) && (tensao >= 0))
     {
@@ -719,12 +721,14 @@ static void medir_frequencia_barra(double tensao, long long hora)
         }
         cruzamento_anterior_barra = cruzamento;
         amostra_ultimo_cruzamento_barra = contador_amostras_barra;
-        hora_cruzamento_barra = hora_anterior_barra + (long long)(fracao * (hora - hora_anterior_barra));
+        // posicao do cruzamento dentro do segundo, em amostras (smpCnt de 0 a 4799)
+        double intervalo = fmod(contador - contador_anterior_barra + 4800, 4800);
+        posicao_cruzamento_barra = fmod(contador_anterior_barra + fracao * intervalo, 4800);
     }
     if ((contador_amostras_barra - amostra_ultimo_cruzamento_barra) > 200)
         frequencia_valida_barra = false;
     tensao_anterior_barra = tensao;
-    hora_anterior_barra = hora;
+    contador_anterior_barra = contador;
     contador_amostras_barra++;
 }
 
@@ -1099,7 +1103,11 @@ void funcao_25()
         medicao = true;
         dif_tensao_25 = fabs(tensao_primarioA - tensao_barra_25);
         dif_freq_25 = fabs(frequencia_linha - frequencia_barra);
-        dif_ang_25 = fmod((hora_cruzamento_barra - hora_cruzamento_linha) * 1e-9 * frequencia_linha * 360.0, 360.0);
+        // diferenca entre os cruzamentos em amostras, levada para -2400 a 2400 (meio segundo)
+        double dif_posicao = posicao_cruzamento_barra - posicao_cruzamento_linha;
+        if (dif_posicao > 2400) dif_posicao = dif_posicao - 4800;
+        if (dif_posicao < -2400) dif_posicao = dif_posicao + 4800;
+        dif_ang_25 = fmod(dif_posicao * frequencia_linha * 360.0 / 4800.0, 360.0);
         if (dif_ang_25 > 180) dif_ang_25 = dif_ang_25 - 360;
         if (dif_ang_25 < -180) dif_ang_25 = dif_ang_25 + 360;
         IedServer_updateBooleanAttributeValue(iedServer, IEDMODEL_PRO_SYN1RSYN1_HzInd_stVal, (dif_freq_25 > dif_freq_max_25));
@@ -1162,7 +1170,7 @@ svUpdateListener (SVSubscriber subscriber, void* parameter, SVSubscriber_ASDU as
         
         //Cálculo da frequência
         double amostra_tensao_linha = SVSubscriber_ASDU_getINT32(asdu, 32) * 0.01;
-        medir_frequencia_linha(amostra_tensao_linha, (long long) SVSubscriber_ASDU_getRefrTmAsNs(asdu));
+        medir_frequencia_linha(amostra_tensao_linha, SVSubscriber_ASDU_getSmpCnt(asdu));
         amostras_sem_barra_25++;
         if (amostras_sem_barra_25 > 480)
             frequencia_valida_barra = false;
@@ -1287,7 +1295,7 @@ svUpdateListener (SVSubscriber subscriber, void* parameter, SVSubscriber_ASDU as
             soma_quadrados_barra_25 = 0;
             contador_rms_barra_25 = 0;
         }
-        medir_frequencia_barra(amostra_tensao_barra, (long long) SVSubscriber_ASDU_getRefrTmAsNs(asdu));
+        medir_frequencia_barra(amostra_tensao_barra, SVSubscriber_ASDU_getSmpCnt(asdu));
     }
 
     if (contadorSV1==80)
