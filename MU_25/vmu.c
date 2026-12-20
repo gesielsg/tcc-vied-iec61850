@@ -133,6 +133,9 @@ setupSVPublisher(const char *svInterface)
         SVPublisher_ASDU_setRefrTm(asdu, 0);
 
         SVPublisher_setupComplete(svPublisher);
+
+        // smpSynch = 1: amostras sincronizadas pelo relogio local do computador
+        SVPublisher_ASDU_setSmpSynch(asdu, 1);
     }
 }
 
@@ -354,15 +357,33 @@ int main(int argc, char **argv)
 
         uint64_t nextCycleStart = Hal_getTimeInMs() + 1000;
 
+        // le a hora do computador e o relogio monotonico no mesmo instante
+        struct timespec agora;
+        clock_gettime(CLOCK_REALTIME, &agora);
         struct timespec inicio_envio;
         clock_gettime(CLOCK_MONOTONIC, &inicio_envio);
 
+        // primeira amostra no proximo multiplo de 1/4800 s da hora do computador
+        // (numero da amostra desde 1970), para o smpCnt voltar a zero na virada do segundo
+        uint64_t agora_ns = agora.tv_sec * NS_POR_SEGUNDO + agora.tv_nsec;
+        uint64_t amostra_inicial = (agora_ns * 3 + 624999) / 625000;
+        uint64_t inicio_ns = amostra_inicial * 625000 / 3;
+        inicio_envio.tv_nsec += inicio_ns - agora_ns;
+        if (inicio_envio.tv_nsec >= NS_POR_SEGUNDO) {
+            inicio_envio.tv_sec++;
+            inicio_envio.tv_nsec -= NS_POR_SEGUNDO;
+        }
+        sampleCount = amostra_inicial % 4800;
+
         uint64_t numero_amostra = 0;
 
-        struct timespec agora;
-        clock_gettime(CLOCK_REALTIME, &agora);
-        fase = 2 * M_PI * (fmod((double)frequencia * (double)agora.tv_sec, 1.0) + (double)frequencia * agora.tv_nsec * 1e-9);
+        // fase inicial pela hora da primeira amostra
+        uint64_t inicio_s = inicio_ns / NS_POR_SEGUNDO;
+        uint64_t inicio_resto_ns = inicio_ns % NS_POR_SEGUNDO;
+        fase = 2 * M_PI * (fmod((double)frequencia * (double)inicio_s, 1.0) + (double)frequencia * inicio_resto_ns * 1e-9);
         fase = fmod(fase, 2 * M_PI);
+
+        esperar_amostra(inicio_envio, 0);
 
         while (running)
         {
@@ -470,7 +491,7 @@ int main(int argc, char **argv)
                 SVPublisher_ASDU_setINT32(asdu, vol4, voltageN);
                 SVPublisher_ASDU_setQuality(asdu, vol4q, q);
 
-                SVPublisher_ASDU_setRefrTmNs(asdu, (uint64_t) agora.tv_sec * 1000000000ULL + agora.tv_nsec + numero_amostra * 625000ULL / 3);
+                SVPublisher_ASDU_setRefrTmNs(asdu, inicio_ns + numero_amostra * 625000ULL / 3);
 
                 SVPublisher_ASDU_setSmpCnt(asdu, (uint16_t)sampleCount);
 
