@@ -168,6 +168,7 @@ static float pick_up_27, tempo_27, pick_up_59, tempo_59;
 static bool tensao_medida = false;
 
 static float dif_tensao_max_25, dif_freq_max_25, dif_ang_max_25, tensao_min_25, tempo_25, linha_morta_25;
+static float tempo_max_25 = 0;
 static float tensao_barra_25 = 0, dif_tensao_25 = 0, dif_freq_25 = 0, dif_ang_25 = 0;
 static double soma_quadrados_barra_25 = 0;
 static int contador_rms_barra_25 = 0;
@@ -177,6 +178,9 @@ static char funcoes_86[100] = " TODAS ";
 static const char *motivo_recusa = "";
 struct timeval start_25, stop_25;
 static float tempo_decorrido_25;
+static bool pedido_fechar_25 = false;
+struct timeval start_pedido_25, stop_pedido_25;
+static float tempo_pedido_25;
 
 void sigint_handler(int signalId)
 {
@@ -972,6 +976,40 @@ static bool fechamento_bloqueado()
 }
 
 
+static void fechar_disjuntor()
+{
+    aviso("", "COMANDO DE FECHAR O DISJUNTOR");
+    IedServer_updateBooleanAttributeValue(iedServer, IEDMODEL_CON_RBGGIO1_SPCSO01_stVal, true);
+    IedServer_updateBooleanAttributeValue(iedServer, IEDMODEL_CON_RBGGIO1_SPCSO02_stVal, false);
+}
+
+//Tempo máximo de tentativa de sincronismo (25)
+static void esperar_sincronismo_25()
+{
+    gettimeofday(&stop_pedido_25, NULL);
+    tempo_pedido_25 = (float)(stop_pedido_25.tv_sec - start_pedido_25.tv_sec);
+    tempo_pedido_25 += (stop_pedido_25.tv_usec - start_pedido_25.tv_usec) / (float)MICRO_PER_SECOND;
+    if (atuou(IEDMODEL_PRO_TRIPPTRC1_Tr_general) == true)
+    {
+        pedido_fechar_25 = false;
+        aviso("FUNÇÃO 25: ", "TRIP ATIVO - COMANDO DE FECHAR CANCELADO");
+        motivo_recusa = "FUNCAO 25 (TRIP DURANTE A ESPERA)";
+    }
+    else if (liberado_25 == true)
+    {
+        pedido_fechar_25 = false;
+        motivo_recusa = "";
+        fechar_disjuntor();
+    }
+    else if (tempo_pedido_25 >= tempo_max_25)
+    {
+        pedido_fechar_25 = false;
+        aviso("FUNÇÃO 25: ", "FALHA DE SINCRONISMO - COMANDO DE FECHAR CANCELADO");
+        motivo_recusa = "FUNCAO 25 (FALHA DE SINCRONISMO NO TEMPO MAXIMO)";
+    }
+}
+
+
 //Reset do trip
 void funcao_reset_trip()
 {
@@ -998,19 +1036,33 @@ void funcao_reset_trip()
             fscanf(arquivo, "%d", &fechar);
             fclose(arquivo);
         }
-        if ((fechar == 1) && (fechamento_bloqueado() == false))
+        if ((fechar == 1) && (tempo_max_25 > 0) && (dif_tensao_max_25 > 0) && (liberado_25 == false) &&
+            (bloqueio_86() == false))
         {
-            aviso("", "COMANDO DE FECHAR O DISJUNTOR");
-            IedServer_updateBooleanAttributeValue(iedServer, IEDMODEL_CON_RBGGIO1_SPCSO01_stVal, true);
-            IedServer_updateBooleanAttributeValue(iedServer, IEDMODEL_CON_RBGGIO1_SPCSO02_stVal, false);
+            pedido_fechar_25 = true;
+            gettimeofday(&start_pedido_25, NULL);
+            motivo_recusa = "";
+            aviso("FUNÇÃO 25: ", "COMANDO DE FECHAR AGUARDANDO SINCRONISMO");
+        }
+        else if ((fechar == 1) && (fechamento_bloqueado() == false))
+        {
+            pedido_fechar_25 = false;
+            fechar_disjuntor();
         }
         if (fechar == 0)
         {
+            if (pedido_fechar_25 == true)
+            {
+                pedido_fechar_25 = false;
+                aviso("FUNÇÃO 25: ", "ESPERA DO SINCRONISMO CANCELADA");
+            }
             aviso("", "COMANDO DE ABRIR O DISJUNTOR");
             IedServer_updateBooleanAttributeValue(iedServer, IEDMODEL_CON_RBGGIO1_SPCSO01_stVal, false);
             IedServer_updateBooleanAttributeValue(iedServer, IEDMODEL_CON_RBGGIO1_SPCSO02_stVal, true);
         }
     }
+    if (pedido_fechar_25 == true)
+        esperar_sincronismo_25();
     if ((stat("Reset_trip.txt", &info_arquivo) == 0) &&
         ((info_arquivo.st_mtime != data_reset) || (info_arquivo.st_mtim.tv_nsec != data_reset_ns)))
     {
@@ -1403,7 +1455,9 @@ svUpdateListener (SVSubscriber subscriber, void* parameter, SVSubscriber_ASDU as
                 else {
                     printf("   Barra (%s): --- (sem amostras ou sem tensao)\n", nome_barra);
                 }
-                if (liberado_25 == false)
+                if (pedido_fechar_25 == true)
+                    printf("   FUNCAO 25: AGUARDANDO SINCRONISMO PARA FECHAR (%.1f de %.1f s)\n", tempo_pedido_25, tempo_max_25);
+                else if (liberado_25 == false)
                     printf("   FUNCAO 25: SEM SINCRONISMO (fechamento bloqueado)\n");
                 else if (liberado_linha_morta_25 == true)
                     printf("   FUNCAO 25: LINHA MORTA E BARRA VIVA (fechamento liberado)\n");
@@ -1748,6 +1802,7 @@ main(int argc, char** argv)
         fscanf(file10, "%f\n", &tensao_min_25);
         fscanf(file10, "%f\n", &tempo_25);
         fscanf(file10, "%f\n", &linha_morta_25);
+        fscanf(file10, "%f\n", &tempo_max_25);
         fclose(file10);
     }
 

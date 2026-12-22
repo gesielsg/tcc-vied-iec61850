@@ -42,7 +42,8 @@ TENSAO = [["27", "Subtensão", [["pk", "Pick-up", "V"], ["t", "Tempo", "s"]]],
                                            ["pk_o", "81O", "Hz"], ["t_o", "Tempo", "s"]]],
           ["25", "Verificação de sincronismo", [["dv", "Dif. V", "V"], ["df", "Dif. f", "Hz"],
                                                 ["da", "Dif. ângulo", "°"], ["vmin", "V mín.", "V"],
-                                                ["t", "Tempo", "s"], ["lm", "Linha morta", "V"]]]]
+                                                ["t", "Tempo", "s"], ["lm", "Linha morta", "V"],
+                                                ["tmax", "Tempo máx.", "s"]]]]
 
 #Bloqueio 86
 CODIGOS_86 = ["50", "50N", "51", "51V", "51N", "67", "67N", "27", "59", "81U", "81O"]
@@ -353,7 +354,7 @@ class InterfaceVIED(tk.Tk):
             if cod == "81":
                 ativa = len(valores) == 4 and (valores[0] > 0 or valores[2] > 0)
             elif cod == "25":
-                ativa = (len(valores) == 5 or len(valores) == 6) and valores[0] > 0
+                ativa = 5 <= len(valores) <= 7 and valores[0] > 0
             else:
                 ativa = len(valores) == len(campos) and valores[0] > 0
             if ativa:
@@ -448,6 +449,10 @@ class InterfaceVIED(tk.Tk):
                 v["lm"] = 0.0
             else:
                 nao_negativo("lm")
+            if self.campos[(cod, "tmax")].get().strip() == "":
+                v["tmax"] = 0.0
+            else:
+                nao_negativo("tmax")
 
         elif cod == "81":
             erros_antes = len(erros)
