@@ -12,3 +12,6 @@ __pycache__/
 *.zip
 *.swp
 *.tmp
+
+# biblioteca compilada
+build/
