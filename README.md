@@ -15,7 +15,7 @@ Funcionamento:
 - Cada vMU tem um número de 1 a 16 no arquivo `ID_MU.txt`. Para a função 25 são duas cópias da pasta `MU_25`, uma com o número 1 (lado da linha, `VMU01`) e outra com o número 2 (lado da barra, `VMU02`)
 - O vIED escolhe qual vMU é a da linha e qual é a da barra no arquivo `Origem_SV.txt` (barra 0 quando não há vMU de barra)
 - A função 25 compara tensão, frequência e ângulo da linha com os da barra antes de liberar o fechamento do disjuntor (ajustes em `Ajustes_25.txt`)
-- Com o tempo máximo da função 25 (sétima linha do `Ajustes_25.txt`), um comando de fechar sem sincronismo fica esperando. Se o sincronismo chegar dentro desse tempo, o disjuntor fecha; se não, o comando é cancelado com falha de sincronismo. Com 0, o comando sem sincronismo é recusado na hora
+- Com o tempo máximo da função 25 (sétima linha do `Ajustes_25.txt`), um comando de fechar sem sincronismo fica esperando. Se o sincronismo chegar dentro desse tempo, o disjuntor fecha; se não, o vIED indica falha de sincronismo e não aceita mais o fechamento até o reset do trip. Com 0, o comando sem sincronismo é recusado na hora
 - Qualquer trip abre o disjuntor, e a função 86 impede o fechamento até o reset do trip (funções escolhidas em `Ajustes_86.txt`)
 
 ## Compilar

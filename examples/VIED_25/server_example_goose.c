@@ -178,7 +178,7 @@ static char funcoes_86[100] = " TODAS ";
 static const char *motivo_recusa = "";
 struct timeval start_25, stop_25;
 static float tempo_decorrido_25;
-static bool pedido_fechar_25 = false;
+static bool pedido_fechar_25 = false, falha_sincronismo_25 = false;
 struct timeval start_pedido_25, stop_pedido_25;
 static float tempo_pedido_25;
 
@@ -965,6 +965,12 @@ static bool fechamento_bloqueado()
         motivo_recusa = "BLOQUEIO 86 (AGUARDANDO RESET DO TRIP)";
         return true;
     }
+    if (falha_sincronismo_25 == true)
+    {
+        aviso("FUNÇÃO 25: ", "COMANDO DE FECHAR RECUSADO (FALHA DE SINCRONISMO, AGUARDANDO RESET)");
+        motivo_recusa = "FUNCAO 25 (FALHA DE SINCRONISMO, AGUARDANDO RESET)";
+        return true;
+    }
     if ((dif_tensao_max_25 > 0) && (liberado_25 == false))
     {
         aviso("FUNÇÃO 25: ", "COMANDO DE FECHAR BLOQUEADO (SEM SINCRONISMO)");
@@ -1004,8 +1010,9 @@ static void esperar_sincronismo_25()
     else if (tempo_pedido_25 >= tempo_max_25)
     {
         pedido_fechar_25 = false;
-        aviso("FUNÇÃO 25: ", "FALHA DE SINCRONISMO - COMANDO DE FECHAR CANCELADO");
-        motivo_recusa = "FUNCAO 25 (FALHA DE SINCRONISMO NO TEMPO MAXIMO)";
+        falha_sincronismo_25 = true;
+        aviso("FUNÇÃO 25: ", "FALHA DE SINCRONISMO - FECHAMENTO TRAVADO ATE O RESET");
+        motivo_recusa = "FUNCAO 25 (FALHA DE SINCRONISMO, AGUARDANDO RESET)";
     }
 }
 
@@ -1037,7 +1044,7 @@ void funcao_reset_trip()
             fclose(arquivo);
         }
         if ((fechar == 1) && (tempo_max_25 > 0) && (dif_tensao_max_25 > 0) && (liberado_25 == false) &&
-            (bloqueio_86() == false))
+            (bloqueio_86() == false) && (falha_sincronismo_25 == false))
         {
             pedido_fechar_25 = true;
             gettimeofday(&start_pedido_25, NULL);
@@ -1068,6 +1075,8 @@ void funcao_reset_trip()
     {
         data_reset = info_arquivo.st_mtime;
         data_reset_ns = info_arquivo.st_mtim.tv_nsec;
+        falha_sincronismo_25 = false;
+        motivo_recusa = "";
         indicacao_81U = false; trip_81U = false;
         indicacao_81O = false; trip_81O = false;
         indicacao_27 = false; trip_27 = false;
@@ -1147,6 +1156,14 @@ static void liberar_25(bool liberar, const char *texto)
 void funcao_25()
 {
     while(1){
+    if (falha_sincronismo_25 == true)
+    {
+        enable_25 = true;
+        if (liberado_25 == true)
+            liberar_25(false, "FALHA DE SINCRONISMO - FECHAMENTO BLOQUEADO");
+        Thread_sleep(17);
+        continue;
+    }
     bool sincronismo = false, medicao = false;
     bool linha_morta = (linha_morta_25 > 0) && (tensao_medida == true) && (tensao_primarioA <= linha_morta_25) &&
                        (frequencia_valida_barra == true) && (tensao_barra_25 >= tensao_min_25);
@@ -1455,7 +1472,9 @@ svUpdateListener (SVSubscriber subscriber, void* parameter, SVSubscriber_ASDU as
                 else {
                     printf("   Barra (%s): --- (sem amostras ou sem tensao)\n", nome_barra);
                 }
-                if (pedido_fechar_25 == true)
+                if (falha_sincronismo_25 == true)
+                    printf("   FUNCAO 25: FALHA DE SINCRONISMO (fechamento travado ate o reset)\n");
+                else if (pedido_fechar_25 == true)
                     printf("   FUNCAO 25: AGUARDANDO SINCRONISMO PARA FECHAR (%.1f de %.1f s)\n", tempo_pedido_25, tempo_max_25);
                 else if (liberado_25 == false)
                     printf("   FUNCAO 25: SEM SINCRONISMO (fechamento bloqueado)\n");
