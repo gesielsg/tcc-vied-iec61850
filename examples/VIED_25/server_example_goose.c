@@ -990,6 +990,20 @@ static void fechar_disjuntor()
 }
 
 //Tempo máximo de tentativa de sincronismo (25)
+static bool iniciar_espera_25()
+{
+    if ((tempo_max_25 > 0) && (dif_tensao_max_25 > 0) && (liberado_25 == false) &&
+        (bloqueio_86() == false) && (falha_sincronismo_25 == false))
+    {
+        pedido_fechar_25 = true;
+        gettimeofday(&start_pedido_25, NULL);
+        motivo_recusa = "";
+        aviso("FUNÇÃO 25: ", "COMANDO DE FECHAR AGUARDANDO SINCRONISMO");
+        return true;
+    }
+    return false;
+}
+
 static void esperar_sincronismo_25()
 {
     gettimeofday(&stop_pedido_25, NULL);
@@ -1043,15 +1057,7 @@ void funcao_reset_trip()
             fscanf(arquivo, "%d", &fechar);
             fclose(arquivo);
         }
-        if ((fechar == 1) && (tempo_max_25 > 0) && (dif_tensao_max_25 > 0) && (liberado_25 == false) &&
-            (bloqueio_86() == false) && (falha_sincronismo_25 == false))
-        {
-            pedido_fechar_25 = true;
-            gettimeofday(&start_pedido_25, NULL);
-            motivo_recusa = "";
-            aviso("FUNÇÃO 25: ", "COMANDO DE FECHAR AGUARDANDO SINCRONISMO");
-        }
-        else if ((fechar == 1) && (fechamento_bloqueado() == false))
+        if ((fechar == 1) && (iniciar_espera_25() == false) && (fechamento_bloqueado() == false))
         {
             pedido_fechar_25 = false;
             fechar_disjuntor();
@@ -1531,6 +1537,9 @@ svUpdateListener (SVSubscriber subscriber, void* parameter, SVSubscriber_ASDU as
 ControlHandlerResult
 controlHandlerForBinaryOutput(ControlAction action, void* parameter, MmsValue* value, bool test)
 {
+    if ((MmsValue_getType(value) == MMS_BOOLEAN) && (MmsValue_getBoolean(value) == true) &&
+        (iniciar_espera_25() == true))
+        return CONTROL_RESULT_OK;
     if ((MmsValue_getType(value) == MMS_BOOLEAN) && (MmsValue_getBoolean(value) == true) &&
         (fechamento_bloqueado() == true))
         return CONTROL_RESULT_FAILED;
